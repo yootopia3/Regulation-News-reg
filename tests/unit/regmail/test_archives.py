@@ -48,6 +48,8 @@ def test_oversized_record_does_not_advance_state_or_leave_partial_archives(seede
     values[-1]['article']['content']=os.urandom(6000).hex();before=manager.path.read_bytes()
     with pytest.raises(Exception) as failure:manager.prepare(supplier(values),max_bytes=1000)
     assert failure.value.code=='article_package_too_large'
+    assert failure.value.details['article_id']==values[-1]['article']['id']
+    assert failure.value.details['compressed_bytes']>failure.value.details['attachment_budget']
     assert manager.path.read_bytes()==before and not list(manager.output.rglob('*.zip'))
 
 @pytest.mark.parametrize('name',['../source.regdata','folder/source.regdata','folder\\source.regdata','x:source.regdata','source.exe'])

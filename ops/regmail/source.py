@@ -33,5 +33,8 @@ def read_source(baseline,root,values,progress=print):
     cache=DeliveredCache(root,baseline,values)
     envelopes=refresh_originals(first[0],first[1],cache,progress,baseline=baseline)
     c.require(c.digest(first)==c.digest(catalog(client)),'source_changing',409)
-    return baseline['source_project'],envelopes,cache.paths,cache.warnings
+    from .pdf_policy import prefer_pdf
+    envelopes,notices=prefer_pdf(envelopes,baseline,values)
+    if notices:progress(f'PDF 우선 적용: 동일 이름의 PDF가 확보된 자료 {len(notices)}건')
+    return baseline['source_project'],envelopes,cache.paths,[*cache.warnings,*notices]
 

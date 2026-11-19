@@ -1,5 +1,21 @@
 Hosted regulatory delta email
 
+PDF-first policy (2026-11-19): for each public article, retain the successfully
+fetched PDF and omit a newly delivered HWP/HWPX only when their normalized
+filename stems match. Different annexes/versions, images, files without a PDF,
+and originals verified in that article's previous delivery remain included.
+The internet source and already imported bank data are not deleted.
+
+Manual recovery: REGMAIL_RECOVERY_HOLD holds the full SHA256 package ID.
+When present, scheduled/test modes return recovery_confirmation_required
+before contacting mail or storage. Keep the existing 09:00 business-day job.
+Use preview to check packaging and MIME limits without email or remote writes.
+A generated recovery package does not prove delivery or bank application.
+After the operator confirms that exact recovery was imported, reconcile the
+bank receipt and delivered snapshot under the existing single-writer workflow,
+preserve the old state/proofs, verify the next preview, then clear the hold.
+Never simply clear it while the manual import and delivered hashes disagree.
+
 Schedule: 09:00 Asia/Seoul Monday-Friday. The user chose the maintained official
 holiday list in holidays-kr.json, with no additional data.go.kr account/key.
 It covers 2026-2027 public/substitute holidays. Newly designated temporary

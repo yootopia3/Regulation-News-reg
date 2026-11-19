@@ -85,13 +85,27 @@ class Hosted:
         if test and sent:self.cloud['migration_test']=copy.deepcopy(self.cloud['last_result'])
         self.save();return self.cloud['last_result']
 
+    def preview(self):
+        # Only the disposable runner directory changes; never call save/send.
+        c.require(self.manager.load()['pending'] is None,'preview_pending_delivery',409)
+        result=self.manager.prepare(self.supplier)
+        run=result.get('run') or {}
+        return dict(status='preview_complete',counts=run.get('counts',dict(added=0,updated=0,changed=0)),
+            packets=[dict(records=len(p['manifest']['records']),attachments=len(p['manifest']['files']),
+                          zip_bytes=sum(a['bytes'] for a in p['attachments'])) for p in run.get('packets',[])],
+            emails_sent=0,remote_state_changed=False)
+
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--mode',choices=('auth','check','test','scheduled','scheduler-prepare','scheduler-enable'),required=True);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--mode',choices=('auth','check','preview','test','scheduled','scheduler-prepare','scheduler-enable'),required=True);args=parser.parse_args()
     c.require(os.environ.get('GITHUB_REF')=='refs/heads/main','default_branch_required',403)
     if args.mode.startswith('scheduler-'):
         from .scheduler import main as scheduler
         print(json.dumps(scheduler(enable=args.mode=='scheduler-enable')));return
     if args.mode=='scheduled':c.require(os.environ.get('REGMAIL_ENABLED')=='true','schedule_not_enabled',409)
+    hold=os.environ.get('REGMAIL_RECOVERY_HOLD','')
+    if hold:c.require(c.sha(hold),'recovery_hold_invalid',409)
+    if args.mode in ('scheduled','test') and hold:
+        print(json.dumps(dict(status='recovery_confirmation_required',recovery_package=hold[:12],emails_sent=0)));return
     if args.mode=='auth':
         Gmail().check_auth();print(json.dumps(dict(status='gmail_ready')));return
     day=business_day()
@@ -101,7 +115,9 @@ def main():
     mail=Gmail();mail.check_auth();store=Storage();store.ensure_private()
     hosted=Hosted(store,mail)
     if args.mode=='check':
-        print(json.dumps(dict(status='ready',business_date=day['date'],delivered_records=len(hosted.cloud['delivery']['delivered']['records']),pending=bool(hosted.cloud['delivery']['pending']))));return
+        print(json.dumps(dict(status='ready',business_date=day['date'],delivered_records=len(hosted.cloud['delivery']['delivered']['records']),pending=bool(hosted.cloud['delivery']['pending']),recovery_hold=bool(hold))));return
+    if args.mode=='preview':
+        print(json.dumps(hosted.preview(),ensure_ascii=True));return
     if args.mode=='scheduled' and hosted.cloud.get('last_completed_business_date')==day['date']:
         print(json.dumps(dict(status='already_completed',date=day['date'])));return
     result=hosted.run(day['date'],test=args.mode=='test')
@@ -116,5 +132,7 @@ if __name__=='__main__':
     except Exception as error:
         code=getattr(error,'code','hosted_operation_failed')
         if not isinstance(code,str) or not re.fullmatch('[a-z0-9_]+',code):code='hosted_operation_failed'
-        print(json.dumps(dict(status='failed',code=code,error_type=type(error).__name__)))
+        from .archives import OversizedArticle
+        details=error.details if isinstance(error,OversizedArticle) else {}
+        print(json.dumps(dict(status='failed',code=code,error_type=type(error).__name__,**details)))
         raise SystemExit(1)

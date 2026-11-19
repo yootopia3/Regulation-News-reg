@@ -10,6 +10,11 @@ MAX_ATTACHMENTS=25_000_000  # Gmail personal-account attachment limit, before MI
 MAX_MESSAGE=35_000_000  # Below Gmail SMTP's advertised SIZE; checked again at send.
 GUIDE_RESERVE=64*1024
 
+class OversizedArticle(c.Problem):
+    def __init__(self, article_id, compressed_bytes, budget):
+        super().__init__('article_package_too_large',409)
+        self.details=dict(article_id=article_id,compressed_bytes=compressed_bytes,attachment_budget=budget)
+
 @contextmanager
 def package_stream(path):
     path=Path(path);c.require(path.stat().st_size<=c.MAX_PACKAGE)
@@ -50,7 +55,8 @@ def compressed_export(project,values,paths,baseline,output,*,max_bytes,max_recor
                     trial.replace(target);written.append(target)
                 else:
                     subset=[by_id[r['id']] for r in manifest['records']]
-                    c.require(len(subset)>1,'article_package_too_large',409)
+                    if len(subset)==1:
+                        raise OversizedArticle(subset[0]['article']['id'],trial.stat().st_size,max_bytes)
                     middle=len(subset)//2;fit(subset[:middle]);fit(subset[middle:])
     try:fit(values)
     except BaseException:

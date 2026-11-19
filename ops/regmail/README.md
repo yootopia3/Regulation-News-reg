@@ -31,6 +31,25 @@ cap before preparing or sending packets. Keep its public flag false.
 
 ## Recovery and compatibility
 
+From 2026-11-19 the user chose PDF-first delivery. Within each article, a new
+HWP/HWPX is omitted only when an available PDF has the same filename stem
+(Unicode composition, letter case and repeated whitespace are normalized).
+Separate annexes, unmatched names, unavailable PDFs and images are preserved.
+Every already-delivered original is retained even when a PDF exists. Article
+content and published AI reports are unchanged. The body lists PDF selections.
+This removes duplicate formats; it does not guarantee all future PDFs fit email.
+
+`preview` prepares and verifies real packets in the disposable runner directory
+without email or remote state writes. Use it to measure the next delivery.
+`REGMAIL_RECOVERY_HOLD` may contain the full recovery package ID while a manually
+provided combined import awaits bank confirmation. Scheduled/test sends then
+return `recovery_confirmation_required` before authentication or state access.
+The weekday schedule and delivery cursor are retained. Never clear the hold or
+advance `delivered` merely because a recovery file was generated or downloaded.
+After the exact bank import is confirmed, reconcile its verified receipt and
+source envelopes in the same hosted single-writer concurrency group, then clear
+the hold. Retain prior delivery proofs and the recovery acknowledgement.
+
 Already prepared raw `.regdata` packets remain readable and resume without being
 repackaged. New ZIPs are read without extraction; only one bounded `.regdata` entry
 is accepted. Manifest, record and file hashes are verified before delivery.
