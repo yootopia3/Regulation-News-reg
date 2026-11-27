@@ -96,11 +96,11 @@ class Hosted:
             emails_sent=0,remote_state_changed=False)
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--mode',choices=('auth','check','preview','reconcile','test','scheduled','scheduler-prepare','scheduler-enable'),required=True);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--mode',choices=('auth','check','preview','reconcile','test','scheduled','scheduler-check','scheduler-prepare','scheduler-enable'),required=True);args=parser.parse_args()
     c.require(os.environ.get('GITHUB_REF')=='refs/heads/main','default_branch_required',403)
     if args.mode.startswith('scheduler-'):
         from .scheduler import main as scheduler
-        print(json.dumps(scheduler(enable=args.mode=='scheduler-enable')));return
+        print(json.dumps(scheduler(enable=args.mode=='scheduler-enable',inspect_only=args.mode=='scheduler-check')));return
     if args.mode=='reconcile':
         from .reconcile import main as reconcile
         print(json.dumps(reconcile()));return

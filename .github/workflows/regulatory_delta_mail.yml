@@ -6,7 +6,7 @@ on:
       mode:
         description: Check configuration or send an authorized migration test
         type: choice
-        options: [auth, check, preview, reconcile, test, scheduled, scheduler-prepare, scheduler-enable]
+        options: [auth, check, preview, reconcile, test, scheduled, scheduler-check, scheduler-prepare, scheduler-enable]
         default: check
         required: true
   # cron-job.org dispatches scheduled mode at 09:00 Asia/Seoul weekdays.

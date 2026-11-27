@@ -34,6 +34,11 @@ dispatch scheduled once and verify Sent plus the advanced cursor. The existing
 cron job and holiday calendar remain unchanged. Remove the request selector
 after completion; retain immutable request/state objects as the audit trail.
 
+Use scheduler-check for operational read-only verification of the one existing
+mail job. It only GETs the listing and details, validates the schedule/body,
+and reports enabled/next execution. Missing or duplicate jobs stop the check.
+It cannot create, patch, enable a job, or dispatch an authentication workflow.
+
 Schedule: 09:00 Asia/Seoul Monday-Friday. The user chose the maintained official
 holiday list in holidays-kr.json, with no additional data.go.kr account/key.
 It covers 2026-2027 public/substitute holidays. Newly designated temporary

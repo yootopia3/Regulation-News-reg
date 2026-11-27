@@ -91,8 +91,19 @@ def configure(cron,enable=False,cloud=None):
     return dict(status='scheduler_ready',job_id=ident,enabled=job.get('enabled'),auth_run_id=auth_run_id,
         next_execution=job.get('nextExecution'),schedule='09:00 Asia/Seoul Monday-Friday')
 
-def main(enable=False):
+def inspect(cron):
+    """Read the existing job only; never create, enable or dispatch anything."""
+    listing=cron.call('/jobs');c.require(listing.get('someFailed') is False,'scheduler_list_incomplete')
+    targets=[job for job in listing['jobs'] if job.get('url')==TARGET]
+    c.require(len(targets)==1,'scheduler_existing_job_required',409)
+    ident=targets[0]['jobId'];c.require(type(ident) is int and ident>0,'scheduler_job_invalid')
+    job=cron.call('/jobs/'+str(ident))['jobDetails'];check_job(job)
+    return dict(status='scheduler_ready',job_id=ident,enabled=job.get('enabled'),
+        next_execution=job.get('nextExecution'),schedule='09:00 Asia/Seoul Monday-Friday',read_only=True)
+
+def main(enable=False,inspect_only=False):
     c.require(os.environ.get('GITHUB_REPOSITORY')==REPOSITORY,'scheduler_repository_mismatch')
+    if inspect_only:return inspect(Cron())
     cloud=None
     if enable:
         from .runner import validate
