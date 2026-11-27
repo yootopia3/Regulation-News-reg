@@ -6,7 +6,7 @@ on:
       mode:
         description: Check configuration or send an authorized migration test
         type: choice
-        options: [auth, check, preview, test, scheduled, scheduler-prepare, scheduler-enable]
+        options: [auth, check, preview, reconcile, test, scheduled, scheduler-prepare, scheduler-enable]
         default: check
         required: true
   # cron-job.org dispatches scheduled mode at 09:00 Asia/Seoul weekdays.
@@ -43,6 +43,7 @@ jobs:
           REGMAIL_MODE: ${{ github.event.inputs.mode || 'scheduled' }}
           REGMAIL_ENABLED: ${{ vars.REGMAIL_ENABLED }}
           REGMAIL_RECOVERY_HOLD: ${{ vars.REGMAIL_RECOVERY_HOLD }}
+          REGMAIL_RECONCILE_REQUEST: ${{ vars.REGMAIL_RECONCILE_REQUEST }}
           REGMAIL_SENDER: ${{ secrets.REGMAIL_SENDER }}
           REGMAIL_RECIPIENT: ${{ secrets.REGMAIL_RECIPIENT }}
           REGMAIL_GMAIL_APP_PASSWORD: ${{ secrets.REGMAIL_GMAIL_APP_PASSWORD }}

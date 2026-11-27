@@ -96,11 +96,14 @@ class Hosted:
             emails_sent=0,remote_state_changed=False)
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--mode',choices=('auth','check','preview','test','scheduled','scheduler-prepare','scheduler-enable'),required=True);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--mode',choices=('auth','check','preview','reconcile','test','scheduled','scheduler-prepare','scheduler-enable'),required=True);args=parser.parse_args()
     c.require(os.environ.get('GITHUB_REF')=='refs/heads/main','default_branch_required',403)
     if args.mode.startswith('scheduler-'):
         from .scheduler import main as scheduler
         print(json.dumps(scheduler(enable=args.mode=='scheduler-enable')));return
+    if args.mode=='reconcile':
+        from .reconcile import main as reconcile
+        print(json.dumps(reconcile()));return
     if args.mode=='scheduled':c.require(os.environ.get('REGMAIL_ENABLED')=='true','schedule_not_enabled',409)
     hold=os.environ.get('REGMAIL_RECOVERY_HOLD','')
     if hold:c.require(c.sha(hold),'recovery_hold_invalid',409)
