@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from src.services.sanction_inspections.duty_master import parse_master, convert_workbook_data
-from src.services.sanction_inspections.master_engine import analyze_master
+from src.services.sanction_inspections.master_engine import analyze_master, CorrectedDutyMatches
 from src.services.sanction_inspections.models import Finding, InspectionError, Page
 from src.services.sanction_inspections.worker import load_master, run_once
 
@@ -123,6 +123,15 @@ def test_department_format_can_be_corrected_once_without_reextracting_findings(i
     assert client.calls[2][1]['findings'] == client.calls[1][1]['findings']
     assert client.calls[2][1]['candidates'] == client.calls[1][1]['candidates']
     assert 'sources' not in client.calls[2][1]['candidates'][0]
+    conflicts = client.calls[2][1]['department_conflicts']
+    if len(invalid) == 1:
+        assert conflicts == [{'reason': 'mixed_departments', 'match_index': 0,
+                              'finding_id': 'F1', 'duties': [
+                                  {'id': 'HQ-001', 'department': '합성통제부'},
+                                  {'id': 'HQ-002', 'department': '합성지원부'}]}]
+    else:
+        assert conflicts == [{'reason': 'duplicate_department', 'finding_id': 'F1',
+                              'department': '합성통제부', 'match_indexes': [0, 1]}]
 
 
 @pytest.mark.parametrize('corrected,code', [
@@ -136,6 +145,30 @@ def test_correction_still_requires_all_validation_and_does_not_loop(corrected, c
     with pytest.raises(InspectionError, match=code):
         run(client)
     assert len(client.calls) == 3
+
+
+def test_correction_schema_prevents_cross_department_pairs():
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        CorrectedDutyMatches.model_validate({'matches': [
+            {**match(), 'duty_ids': ['HQ-001', 'HQ-002']}], 'unmatched_finding_ids': []})
+
+
+def test_department_limit_is_explained_and_rechecked_after_correction():
+    data = payload()
+    data['duties'] = [{**copy.deepcopy(data['duties'][0]), 'id': f'HQ-{i:03}',
+                       'department': f'합성부서{i}'} for i in range(1, 7)]
+    data['departments'] = [d['department'] for d in data['duties']]
+    matches = [{**match(), 'duty_ids': [d['id']]} for d in data['duties']]
+    initial = {'matches': matches, 'unmatched_finding_ids': []}
+    corrected = {'matches': matches[:5], 'unmatched_finding_ids': []}
+    client = Client([{'findings': [finding()]}, initial, corrected])
+    assert len(run(client, data)['matches']) == 5
+    assert client.calls[2][1]['department_conflicts'] == [{
+        'reason': 'department_limit', 'finding_id': 'F1',
+        'departments': data['departments'], 'maximum': 5}]
+    with pytest.raises(InspectionError, match='invalid_department'):
+        run(Client([{'findings': [finding()]}, initial, initial]), data)
 
 
 def test_workbook_conversion_excludes_full_text_and_filesystem_paths():
