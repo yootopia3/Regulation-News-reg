@@ -6,7 +6,7 @@ from pydantic import Field
 from .engine import normalized, public_findings
 from .models import StrictModel, Check, InspectionError
 
-PROMPT_VERSION = 'duty-master-v5'
+PROMPT_VERSION = 'duty-master-v6'
 DUTY_PROMPT = '''공개 제재 지적사항을 당행의 본부 업무원장과 연결하여 예방 점검안을 작성하세요.
 candidates에 있는 duty_ids만 선택하세요. 한 항목에는 같은 부서의 업무만 연결하고
 동일 지적사항·부서 조합은 하나로 묶으세요. 영업점·지역본부·국외점포를 담당조직으로 만들지 마세요.
@@ -37,6 +37,17 @@ class DutyMatches(StrictModel):
     unmatched_finding_ids: list[str] = Field(max_length=30)
 
 
+class CorrectedDutyMatch(DutyMatch):
+    # A single selected duty has exactly one owner; do not rely on prose to
+    # prevent cross-department pairs in the semantic correction.
+    duty_ids: list[str] = Field(min_length=1, max_length=1)
+
+
+class CorrectedDutyMatches(StrictModel):
+    matches: list[CorrectedDutyMatch] = Field(max_length=90)
+    unmatched_finding_ids: list[str] = Field(max_length=30)
+
+
 def analyze_master(pages, master, client, *, versions):
     client.settings.check()
     if not pages or len(pages) > 200 or sum(len(p.text) for p in pages) > 80000:
@@ -63,15 +74,19 @@ def analyze_master(pages, master, client, *, versions):
         correction = {
             **context,
             'previous_result': result.model_dump(),
+            'department_conflicts': department_conflicts(result, master),
         }
         if len(json.dumps(correction, ensure_ascii=False)) > 120000:
             raise InspectionError('context_review_required') from None
         correction_prompt = DUTY_PROMPT + '\n이전 결과의 부서 연결 검증에 실패했습니다. '
         correction_prompt += ('같은 finding_id와 부서 조합은 한 항목으로 통합하고, '
-                              '각 항목의 duty_ids는 반드시 같은 부서 소속으로 최대 2개만 선택하세요. '
+                              'department_conflicts에 표시된 오류를 반드시 수정하세요. '
+                              '서로 다른 부서의 업무가 섞인 항목은 부서별로 분리하고 '
+                              '각 부서 역할에 맞게 related_work, rationale, checks도 다시 작성하세요. '
+                              '정정 결과의 각 항목은 가장 직접 관련된 duty_id를 정확히 1개만 선택하세요. '
                               '각 지적사항은 관련성이 가장 높은 최대 5개 부서로 제한하세요. '
                               '전체 지적사항의 처리 여부를 유지하고 candidates 밖의 업무를 만들지 마세요.')
-        result = client.generate(correction_prompt, correction, DutyMatches)
+        result = client.generate(correction_prompt, correction, CorrectedDutyMatches)
         drafts, unmatched = validate_matches(result, findings, master)
     fingerprint = hashlib.sha256(json.dumps({'pages': [p.model_dump() for p in pages],
         'master': master.fingerprint, 'versions': versions, 'model': client.settings.model,
@@ -81,6 +96,31 @@ def analyze_master(pages, master, client, *, versions):
         'fingerprint': fingerprint, 'prompt_version': PROMPT_VERSION, 'document_versions': versions,
         'findings': findings.model_dump()['findings'], 'matches': drafts,
         'unmatched_finding_ids': sorted(unmatched)}
+
+
+def department_conflicts(result, master):
+    """Give the bounded correction concrete identities, not a generic rejection."""
+    allowed = {d.id: d.department for d in master.duties}
+    groups, issues = {}, []
+    for index, match in enumerate(result.matches):
+        departments = {allowed[i] for i in match.duty_ids if i in allowed}
+        if len(departments) > 1:
+            issues.append({'reason': 'mixed_departments', 'match_index': index,
+                           'finding_id': match.finding_id,
+                           'duties': [{'id': i, 'department': allowed[i]}
+                                      for i in match.duty_ids if i in allowed]})
+        for department in departments:
+            groups.setdefault((match.finding_id, department), []).append(index)
+    for (finding_id, department), indexes in groups.items():
+        if len(indexes) > 1:
+            issues.append({'reason': 'duplicate_department', 'finding_id': finding_id,
+                           'department': department, 'match_indexes': indexes})
+    for finding_id in sorted({f for f, _ in groups}):
+        departments = sorted(d for f, d in groups if f == finding_id)
+        if len(departments) > 5:
+            issues.append({'reason': 'department_limit', 'finding_id': finding_id,
+                           'departments': departments, 'maximum': 5})
+    return issues
 
 
 def validate_matches(result, findings, master):
