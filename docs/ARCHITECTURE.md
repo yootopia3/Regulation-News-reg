@@ -1,5 +1,17 @@
 # System Architecture (As-Built)
 
+## 관리자 진입점 정렬 (2026-12-08)
+
+`/admin`에 관리자 홈을 추가하고 대시보드·게시판과 `DashboardSectionShell`의
+메뉴/스크롤 영역을 공유한다. 직원번호 로그인은 허용된 Supabase 사용자 UUID의
+서버 관리 app_metadata에 연결한다. 계정 변경은 현재 비밀번호 재확인과
+credential version 회전을 사용한다. 상세 절차는 `admin-account-setup.md` 참고.
+
+Solar Pro 4 프리셋과 Chat Completions 전송 규격을 행내 Geni 어댑터에 맞춘다.
+프리셋 선택만으로 저장하거나 API를 호출하지 않는다. 인터넷 수집·배치·DB와
+기존 업무원장 분석 경로는 유지하며, 행내의 네 종류 기준문서 검색 엔진까지
+이관된 상태는 아니다.
+
 **Version**: 1.0.0
 **Context**: MarketPulse-Reg (Regulatory News Analysis)
 **Status**: Round 6-8 hardening complete

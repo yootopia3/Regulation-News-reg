@@ -31,6 +31,11 @@ beforeEach(() => {
 
 describe('proxy', () => {
   describe('whitelist (verifySession not called)', () => {
+    it('allows the exact public brand asset used by the administrator login shell', async () => {
+      const res = await proxy(makeRequest('http://localhost/ibk-regulatory-brand.png'))
+      expect(res.status).toBe(200)
+      expect(verifySessionMock).not.toHaveBeenCalled()
+    })
     it('passes through /login', async () => {
       const res = await proxy(makeRequest('http://localhost/login'))
       expect(res.status).toBe(200)

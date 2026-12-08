@@ -59,3 +59,23 @@ loopback/link-local/metadata 주소는 허용 목록과 관계없이 차단한�
   DNS 혼합 응답·IP 고정·redirect 거부·응답 제한, 작업 시작 시 재조회 등을 합성 데이터로 검사한다.
 
 참고: [OpenAI JSON mode / Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+# Solar Pro 4 인터넷 시험 (2026-12-08)
+
+`/admin` → AI 연결 설정에서 **Upstage Solar Pro 4 설정 불러오기**를 누르면
+`https://api.upstage.ai/v1`, `solar-pro-4`, Chat Completions가 입력된다.
+API 키는 해당 서비스에서 발급한 키를 직접 입력한다. 프리셋은 저장·전송을
+실행하지 않으며 이전 서버의 키와 연결시험 확인값을 지운다. 연결시험 후
+저장해야 다음 제재 분석 작업부터 적용된다.
+
+공식 규격: https://console.upstage.ai/api/chat
+
+Chat Completions 경로는 행내 Geni와 같은 메시지/JSON Schema 지시,
+`temperature=0`, `max_tokens=8192`, `stream=false`를 사용한다.
+`response_format`에 의존하지 않고 반환 JSON을 Pydantic/Zod로 검증한다.
+단일 JSON 코드블록도 처리하며 중단된 응답·도구 호출·거부 응답은 저장하지 않는다.
+기존 OpenAI Responses 경로의 요청값은 바꾸지 않는다.
+
+이는 연결 규격 정렬이다. 인터넷판의 축약 업무원장 분석과 행내판의 네 종류
+기준문서 검색 분석은 아직 다르다. 행내 분석과 동일한 결과를 비교하려면
+동일한 입력 자료·프롬프트·분석 엔진까지 맞춰야 한다. 실제 내규를 외부 API로
+보내는 작업은 프리셋 선택이나 연결시험으로 실행되지 않는다.

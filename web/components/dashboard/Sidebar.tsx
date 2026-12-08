@@ -306,7 +306,7 @@ export default function Sidebar(props: SidebarProps): React.ReactElement {
                     {/* Footer */}
                     <div className="mt-auto space-y-4 pt-6">
                         <Link
-                            href="/admin/ai-connection"
+                            href="/admin"
                             prefetch={false}
                             onClick={onCloseMenu}
                             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-blue-50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"

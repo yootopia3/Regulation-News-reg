@@ -1,6 +1,7 @@
 """Single stateless endpoint, no SDK logging, tools, uploads or retries."""
 import json
 import os
+import re
 import http.client
 import socket
 import ssl
@@ -113,7 +114,7 @@ def read_http_body(response, connection, deadline, limit):
 
 def post_configured_response(payload, settings):
     from .connection import destination
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + 120
     connection = None
     try:
         url, ip, port = destination(settings.base_url)
@@ -173,9 +174,12 @@ class InspectionClient:
                    'text': {'format': {'type': 'json_schema', 'name': result_type.__name__,
                                        'strict': True, 'schema': result_type.model_json_schema()}}}
         if self.settings.protocol == 'chat_completions':
-            payload = {'model': self.settings.model, 'max_tokens': 12000, 'stream': False,
-                       'response_format': {'type': 'json_object'}, 'messages': [
-                           {'role': 'system', 'content': instruction + '\nReturn only JSON conforming to this schema: ' + json.dumps(result_type.model_json_schema(), ensure_ascii=False)},
+            # Same portable request contract as the bank's Geni/Solar adapter.
+            # Some compatible gateways do not implement response_format.
+            system = instruction + '\nJSON 객체 하나만 반환하세요. Markdown이나 설명은 제외하세요. 다음 JSON Schema를 준수하세요:\n'
+            payload = {'model': self.settings.model, 'max_tokens': 8192, 'stream': False,
+                       'temperature': 0, 'messages': [
+                           {'role': 'system', 'content': system + json.dumps(result_type.model_json_schema(), ensure_ascii=False)},
                            {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)}]}
         try:
             raw = self.transport(payload, self.settings.api_key)
@@ -188,7 +192,13 @@ class InspectionClient:
                     raise InspectionError('incomplete_response')
                 if choice['message'].get('refusal'):
                     raise InspectionError('refused')
-                return result_type.model_validate_json(choice['message']['content'])
+                if choice['message'].get('tool_calls'):
+                    raise InspectionError('invalid_response')
+                content = choice['message']['content']
+                if not isinstance(content, str):
+                    raise InspectionError('invalid_response')
+                wrapped = re.fullmatch(r'\s*```(?:json)?\s*\n(.*?)\n```\s*', content, re.S)
+                return result_type.model_validate_json(wrapped.group(1) if wrapped else content)
             if not isinstance(raw, dict) or raw.get('status') != 'completed':
                 raise InspectionError('incomplete_response')
             texts = []
