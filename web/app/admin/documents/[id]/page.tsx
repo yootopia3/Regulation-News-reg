@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
+import AdminNavigation from '@/components/admin/AdminNavigation'
 import { DOCUMENT_STATUS, documentRequest } from '@/lib/document-ui'
 
 type Unit = { organization_names?: string[]; article_key: string; heading: string; department: string; body: string; start_paragraph: number; end_paragraph: number; reviewed: boolean }
@@ -30,7 +31,7 @@ export default function DocumentReview({ params }: { params: Promise<{ id: strin
         } catch (e) { setError((e as Error).message) }
         finally { setBusy(false) }
     }
-    return <main className="min-h-screen bg-slate-50 text-slate-900 p-6 md:p-10"><div className="max-w-5xl mx-auto"><Link href="/admin/documents" className="text-blue-800">문서 목록</Link>
+    return <div className="max-w-5xl mx-auto text-slate-900"><AdminNavigation /><Link href="/admin/documents" className="text-blue-800">문서 목록</Link>
         <h1 className="text-3xl font-bold mt-4">{doc?.title || '문서 검토'}</h1>
         {error && <p role="alert" className="mt-4 bg-red-50 text-red-800 p-4 rounded-lg">{error}</p>}
         {saved && <p role="status" className="mt-4 text-blue-800">저장했습니다.</p>}
@@ -47,5 +48,5 @@ export default function DocumentReview({ params }: { params: Promise<{ id: strin
             {doc.status === 'failed' && <button disabled={busy} onClick={() => action('retry')} className="border rounded-lg p-3 mt-5">추출 다시 시도</button>}
             {!['processing', 'deleting', 'deleted'].includes(doc.status) && <section className="mt-8 border-t pt-4">{deleting ? <><p className="text-red-800">원본 파일과 추출 업무를 삭제합니다. 이 문서는 분석에 사용할 수 없게 됩니다. 삭제 이력은 남습니다.</p><div className="flex gap-4 mt-3"><button disabled={busy} onClick={() => action('delete')} className="text-red-800">삭제 요청 확정</button><button onClick={() => setDeleting(false)}>취소</button></div></> : <button onClick={() => setDeleting(true)} className="text-red-800">문서 삭제</button>}</section>}
         </>}
-    </div></main>
+    </div>
 }

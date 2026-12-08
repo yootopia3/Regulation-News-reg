@@ -1,5 +1,6 @@
 export const AI_PROTOCOLS = { responses: 'OpenAI Responses', chat_completions: 'OpenAI 호환 (Chat Completions)' } as const
 export type AIProtocol = keyof typeof AI_PROTOCOLS
+export const SOLAR_CONNECTION = { base_url: 'https://api.upstage.ai/v1', protocol: 'chat_completions' as const, model: 'solar-pro-4' }
 export type ConnectionForm = { base_url: string; protocol: AIProtocol; model: string; api_key: string; revision: number }
 export type ConnectionView = Omit<ConnectionForm, 'api_key'> & { configured: boolean; available: boolean; key_last4: string; updated_at: string | null }
 export const CONNECTION_ERRORS: Record<string, string> = {

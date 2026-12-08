@@ -115,14 +115,25 @@ def test_chat_payload_and_strict_validation(configured):
     client = InspectionClient(settings, transport)
     assert client.generate('Synthetic instruction', {'value':'synthetic'}, Probe).ok is True
     payload = transport.call_args.args[0]
-    assert payload['max_tokens'] == 12000 and payload['response_format'] == {'type':'json_object'}
+    assert payload['max_tokens'] == 8192 and payload['temperature'] == 0
+    assert 'response_format' not in payload
     assert 'JSON' in payload['messages'][0]['content'] and 'input' not in payload
     for raw in [[], {'choices':[]}, {'choices':[{'finish_reason':'length','message':{'content':'{"ok":true}'}}]},
                 {'choices':[{'finish_reason':'stop','message':{'content':'{"ok":"true"}'}}]},
+                {'choices':[{'finish_reason':'stop','message':{'content':'{"ok":true}', 'tool_calls':[{}]}}]},
                 {'choices':[{'finish_reason':'stop','message':{'content':'{"ok":true,"extra":1}'}}]}]:
         transport.return_value = raw
         with pytest.raises(InspectionError):
             client.generate('Synthetic', {}, Probe)
+
+
+def test_chat_accepts_single_code_fence_but_not_surrounding_prose(configured):
+    transport = Mock(return_value={'choices':[{'finish_reason':'stop','message':{'content':'```json\n{"ok":true}\n```'}}]})
+    client = InspectionClient(load_settings(configured[0]), transport)
+    assert client.generate('Synthetic', {}, Probe).ok is True
+    transport.return_value['choices'][0]['message']['content'] = 'Explanation\n```json\n{"ok":true}\n```'
+    with pytest.raises(InspectionError, match='invalid_response'):
+        client.generate('Synthetic', {}, Probe)
 
 
 def test_job_refreshes_config_once_then_holds_it_for_all_calls(configured):

@@ -52,7 +52,8 @@ describe('AI connection administrative boundary', () => {
         const response = await test(request(input)); const { receipt } = await response.json()
         expect(response.status).toBe(200)
         expect(provider).toHaveBeenCalledWith(input.base_url, 'chat/completions', input.api_key, expect.objectContaining({ model: input.model, messages: expect.any(Array) }))
-        expect(provider.mock.calls[0][3].max_tokens).toBe(12000)
+        expect(provider.mock.calls[0][3]).toMatchObject({ max_tokens: 8192, temperature: 0 })
+        expect(provider.mock.calls[0][3]).not.toHaveProperty('response_format')
         const saved = await POST(request({ input, receipt })); expect(saved.status).toBe(200)
         const call = db.rpc.mock.calls.find(([name]) => name === 'sanction_ai_connection_save')!
         expect(JSON.stringify(call)).not.toContain(input.api_key)
@@ -107,5 +108,13 @@ describe('AI connection administrative boundary', () => {
         expect((await test(request(input))).status).toBe(503)
         vi.stubEnv('SANCTION_AI_SETTINGS_ENABLED', 'true'); vi.stubEnv('AI_CONNECTION_ENCRYPTION_KEY', '')
         expect((await test(request(input))).status).toBe(503)
+    })
+    it('accepts a single JSON fence from compatible servers but rejects tools and prose', async () => {
+        provider.mockResolvedValueOnce({ choices: [{ finish_reason: 'stop', message: { content: '```json\n{"ok":true}\n```', tool_calls: null } }] })
+        expect((await test(request(input))).status).toBe(200)
+        for (const message of [{ content: '{"ok":true}', tool_calls: [{ id: 'unexpected' }] }, { content: 'Explanation\n```json\n{"ok":true}\n```' }]) {
+            provider.mockResolvedValueOnce({ choices: [{ finish_reason: 'stop', message }] })
+            expect((await test(request(input))).status).toBe(502)
+        }
     })
 })

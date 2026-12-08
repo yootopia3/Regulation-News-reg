@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import AdminNavigation from '@/components/admin/AdminNavigation'
 import { DOCUMENT_STATUS, documentRequest } from '@/lib/document-ui'
 
 type DocumentRow = { id: string; title: string; effective_date: string; status: string; revision: number }
@@ -26,9 +27,8 @@ export default function DocumentsPage() {
         catch (e) { await load(); setError((e as Error).message) }
         finally { setBusy(false) }
     }
-    return <main className="min-h-screen bg-slate-50 text-slate-900 p-6 md:p-10"><div className="max-w-5xl mx-auto">
-        <header className="flex justify-between gap-4"><div><nav className="flex flex-wrap gap-5 text-sm text-blue-800"><Link href="/">대시보드</Link><Link href="/admin/inspections">제재공시 분석 관리</Link><Link href="/admin/ai-connection">AI 연결 설정</Link></nav><h1 className="text-3xl font-bold mt-3">내부 문서 관리</h1><p className="text-slate-600 mt-2">문서 등록 후 부서와 업무를 검토하고 활성화하세요. 원문과 추출 내용은 관리자에게만 표시됩니다.</p></div>
-            <button className="text-sm shrink-0 self-start" onClick={async () => { try { await documentRequest('/api/admin/logout', { method: 'POST' }); window.location.assign('/admin/login') } catch (e) { setError((e as Error).message) } }}>로그아웃</button></header>
+    return <div className="max-w-5xl mx-auto text-slate-900">
+        <AdminNavigation /><h1 className="text-3xl font-bold mt-3">내부 문서 관리</h1><p className="text-slate-600 mt-2">문서 등록 후 부서와 업무를 검토하고 활성화하세요. 원문과 추출 내용은 관리자에게만 표시됩니다.</p>
         {error && <p role="alert" className="mt-5 p-4 bg-red-50 text-red-800 rounded-lg">{error}</p>}
         {notice && <p role="status" className="mt-5 p-4 bg-blue-50 text-blue-900 rounded-lg">{notice}</p>}
         <form onSubmit={upload} className="bg-white border rounded-2xl p-6 mt-8 grid md:grid-cols-2 gap-4">
@@ -45,5 +45,5 @@ export default function DocumentsPage() {
             <ul className="mt-4 space-y-3">{rows.map(row => <li key={row.id} className="bg-white border rounded-xl p-5 flex justify-between gap-4"><div><Link href={`/admin/documents/${row.id}`} className="font-semibold text-blue-900">{row.title}</Link><p className="text-sm text-slate-500 mt-1">시행일 {row.effective_date}</p></div><span className="text-sm">{DOCUMENT_STATUS[row.status] || '확인 필요'}</span></li>)}</ul>
             {next !== null && <button onClick={() => load(next)} className="mt-4 border rounded-lg px-4 py-2">더 보기</button>}
         </section>
-    </div></main>
+    </div>
 }

@@ -19,7 +19,7 @@ export async function proxy(request: NextRequest) {
         pathname.startsWith('/login/') ||
         pathname === '/api/auth/login' ||
         pathname.startsWith('/_next/') ||
-        ['/favicon.ico', '/robots.txt'].includes(pathname)
+        ['/favicon.ico', '/robots.txt', '/ibk-regulatory-brand.png'].includes(pathname)
     ) {
         return NextResponse.next()
     }

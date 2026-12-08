@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createHmac } from 'node:crypto'
+import { credentialVersionMatches } from './admin-identity'
 
 export const ADMIN_COOKIE = 'mp_admin_session'
 export const PRIVATE_HEADERS = { 'Cache-Control': 'private, no-store' }
@@ -45,7 +46,8 @@ export async function verifyAdmin(token?: string, scope: AdminScope = 'documents
     const { data, error } = await db.auth.getUser(token)
     if (error || !data.user) throw new AdminError(401, 'unauthorized')
     if (!allowedAdmin(data.user.id)) throw new AdminError(403, 'forbidden')
-    return { db, userId: data.user.id }
+    if (!credentialVersionMatches(token, data.user.app_metadata)) throw new AdminError(401, 'unauthorized')
+    return { db, userId: data.user.id, user: data.user }
 }
 
 export function assertOrigin(request: Request) {

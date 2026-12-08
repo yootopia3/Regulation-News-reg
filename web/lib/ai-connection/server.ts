@@ -82,16 +82,18 @@ export async function testConnection(input: ConnectionForm) {
     const schema = { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false }
     const chat = input.protocol === 'chat_completions'
     const raw = await providerRequest(input.base_url, chat ? 'chat/completions' : 'responses', input.api_key, chat ? {
-        model: input.model, max_tokens: 12000, stream: false, response_format: { type: 'json_object' },
-        messages: [{ role: 'system', content: instruction }, { role: 'user', content: 'Connection test.' }],
+        model: input.model, max_tokens: 8192, stream: false, temperature: 0,
+        messages: [{ role: 'system', content: instruction + '\nJSON Schema: ' + JSON.stringify(schema) }, { role: 'user', content: 'Connection test.' }],
     } : { model: input.model, store: false, background: false, max_output_tokens: 12000, truncation: 'disabled', instructions: instruction,
         input: [{ role: 'user', content: 'Connection test.' }],
         text: { format: { type: 'json_schema', name: 'ConnectionTest', strict: true, schema } } })
     try {
         let text: string
         if (chat) {
-            const response = z.object({ choices: z.array(z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string(), refusal: z.null().optional() }) })).length(1) }).parse(raw)
+            const response = z.object({ choices: z.array(z.object({ finish_reason: z.literal('stop'), message: z.object({ content: z.string(), refusal: z.null().optional(), tool_calls: z.array(z.never()).max(0).nullish() }) })).length(1) }).parse(raw)
             text = response.choices[0].message.content
+            const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*$/.exec(text)
+            if (fenced) text = fenced[1]
         } else {
             const response = z.object({ status: z.literal('completed'), output: z.array(z.object({ type: z.string(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional() })) }).parse(raw)
             const parts = response.output.filter(item => item.type === 'message').flatMap(item => item.content || [])
