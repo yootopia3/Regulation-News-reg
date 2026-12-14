@@ -55,7 +55,7 @@
   },
   {
     "path": "vibelabs/application/transfer_contract.py",
-    "sha256": "dc1a391d08e9fb170061ca803f2d94ac958d39c1fdfed9713bc954ba3de0adf2"
+    "sha256": "dd15ed67c3da64cdf117fb938a54f18f5ba64fd0ab73cac46c3bc80addadffc2"
   },
   {
     "path": "vibelabs/application/inspection_engine/__init__.py",

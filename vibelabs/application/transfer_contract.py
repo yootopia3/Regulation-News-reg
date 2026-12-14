@@ -64,7 +64,11 @@ def publication(value, article_id):
     result={k:value.get(k) for k in PUBLICATION_FIELDS}
     identifier(result['inspection_id']); require(result['article_id']==article_id)
     require(result['status'] in ('published','withdrawn'))
-    result['report']=public_report(result['report'])
+    # Upstream withdrawal clears the report. Retain the identity/status rather
+    # than dropping the publication (which would revive historical fallbacks).
+    # Legacy non-null withdrawal payloads keep their normalized receipt hashes.
+    if result['status']=='published' or result['report'] is not None:
+        result['report']=public_report(result['report'])
     result['published_at']=instant(result['published_at']).isoformat()
     require(result['publication_source'] in (None,'manual','automatic'))
     result['publication_source']=result['publication_source'] or 'manual'

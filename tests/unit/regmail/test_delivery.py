@@ -171,7 +171,7 @@ def test_unimportable_source_change_does_not_poison_delivery_chain(seeded,change
         values[1]['publication']=old_pub
         other=value('다른 자료');other['publication']=old_pub;values.append(other)
     with pytest.raises(Exception) as failure:manager.prepare(supplier(values))
-    expected=dict(report_removal='report_removal',report_withdrawn='report_removal',report_identity='report_identity_changed',
+    expected=dict(report_removal='report_removal',report_withdrawn='withdrawal_requires_bank_upgrade',report_identity='report_identity_changed',
         body_removed='body_unavailable',body_unavailable='body_unavailable',inspection_reuse='report_identity_changed',guard_missing='delivery_guard_missing')
     assert failure.value.code==expected[change]
     assert manager.path.read_bytes()==before and not manager.output.exists()

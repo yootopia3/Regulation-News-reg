@@ -111,3 +111,21 @@ Operations: Actions run/step status exposes failures without secret values.
 No mailbox modifications or automatic resend on ambiguous outcomes. No private
 bucket blobs or state are published as GitHub artifacts. A completed workflow
 with holiday_skipped or no changes does not prove an email was sent.
+Publication withdrawal support (2026-12-14)
+-------------------------------------------
+A source publication with status=withdrawn and report=null is an explicit
+withdrawal, not invalid AI output. It retains its article/inspection identity.
+The updated bank importer hides the report and preserves the article/originals.
+Publication=null remains an error when a previous publication existed.
+
+Rollout order: test locally, obtain the user's approval to build the bank image,
+deploy the upgraded bank importer, then set repository variable
+REGMAIL_BANK_WITHDRAWALS=true only after deployment is confirmed. This variable
+defaults to disabled and is rechecked before sending a prepared withdrawal.
+Until enabled, a withdrawal stops the whole batch with
+withdrawal_requires_bank_upgrade; the delivery cursor is not advanced.
+Do not omit the withdrawn record or count a prepared package as delivered.
+Manual recovery packages require the upgraded importer as well. Reconcile
+confirmed bank imports before automatic sends resume, using the existing hold
+and reconciliation procedure below. Test mail proofs are not bank import proofs.
+

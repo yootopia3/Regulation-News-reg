@@ -9,7 +9,8 @@ remain authoritative. Sending a packet does not confirm its import inside the ba
 New deliveries first combine the daily changes using the existing REGDATA1
 contract and compress them into a ZIP containing exactly one `.regdata` file.
 The recipient uses Windows **Extract All**, then imports that `.regdata` through
-the existing administrator page. No application image update is required.
+the existing administrator page. Routine data updates need no image update.
+The withdrawal capability below requires a one-time bank importer upgrade.
 Instructions and original-download warnings are included in the email body;
 there are no separate instruction attachments.
 
@@ -30,6 +31,15 @@ object (or have no bucket-specific cap). Configuration checks reject a smaller
 cap before preparing or sending packets. Keep its public flag false.
 
 ## Recovery and compatibility
+
+Explicit `withdrawn` publications may contain `report=null`. Keep that tombstone
+and its article/inspection identity; never omit it or turn it into a missing
+publication. The new bank importer hides the public report, preserves originals,
+and continues to reject bank edits, identity changes and stale packages.
+Set `REGMAIL_BANK_WITHDRAWALS=true` only after that bank image is deployed and
+confirmed. Until then, withdrawal preparation/send fails without advancing the
+cursor (`withdrawal_requires_bank_upgrade`). Prepared packets are checked again
+at send time. Generate the image only on the user's explicit instruction.
 
 From 2026-11-19 the user chose PDF-first delivery. Within each article, a new
 HWP/HWPX is omitted only when an available PDF has the same filename stem

@@ -96,12 +96,15 @@ def guard(value):
     return dict(sha256=c.digest(value),body_available=bool(value['original'] and value['original']['body_status']=='available'),
         publication={k:publication[k] for k in ('inspection_id','status')} if publication else None)
 
-def compatible(state,values):
+def compatible(state,values,*,allow_withdrawals=None):
     """Reject source changes the deployed importer's assess() cannot apply.
 
     Receipt hashes bind these compact guards to the actual delivered envelopes.
     This is not a check of edits made independently inside the bank.
     """
+    # Enable only after the bank importer upgrade is confirmed. Merely fixing
+    # the exporter must not start mailing tombstones to the old importer.
+    if allow_withdrawals is None:allow_withdrawals=os.environ.get('REGMAIL_BANK_WITHDRAWALS')=='true'
     baseline=state['delivered']['records'];guards=state['guards'];owners={}
     c.require(set(guards)==set(baseline) and all(guards[k]['sha256']==baseline[k] for k in baseline),'delivery_guard_missing',409)
     for ident,old in guards.items():
@@ -115,8 +118,9 @@ def compatible(state,values):
         new=guard(value);old=guards.get(ident)
         if old and old['sha256']==new['sha256']:continue
         pub=new['publication'];old_pub=old['publication'] if old else None
-        c.require(not old_pub or (pub and pub['status']=='published'),'report_removal',409)
-        c.require(not pub or pub['status']=='published','report_removal',409)
+        c.require(not old_pub or pub,'report_removal',409)
+        c.require(not pub or pub['status'] in ('published','withdrawn'),'report_removal',409)
+        c.require(not pub or pub['status']!='withdrawn' or allow_withdrawals,'withdrawal_requires_bank_upgrade',409)
         c.require(not(old_pub and pub) or old_pub['inspection_id']==pub['inspection_id'],'report_identity_changed',409)
         c.require(not old or not old['body_available'] or new['body_available'],'body_unavailable',409)
         if pub:
