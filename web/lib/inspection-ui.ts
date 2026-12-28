@@ -22,6 +22,12 @@ export const INSPECTION_ERRORS: Record<string, string> = {
     invalid_duty_reference: 'AI가 선택한 업무 ID를 확인해야 합니다.',
     invalid_department: 'AI 결과의 부서 연결이 업무원장 또는 조직 목록과 일치하지 않습니다. 다시 분석하거나 관리자 검토가 필요합니다.',
     finding_coverage_failed: '일부 지적사항의 부서 연결이 누락되어 검토가 필요합니다.',
+    numbered_source_review: '공시의 지적 건수와 본문 번호를 대조할 수 없습니다. 원문 구분과 번호를 확인해 주세요.',
+    numbered_coverage_failed: '분할 분석에서 지적사항이 누락되거나 중복되어 전체 게시를 보류했습니다.',
+    numbered_report_limit: '모든 지적사항을 현재 리포트 형식에 담을 수 없어 게시를 보류했습니다. 원문과 부서별 점검 항목을 검토해 주세요.',
+    numbered_analysis_limit: '분할 분석의 실행 시간 또는 호출 한도에 도달해 게시를 보류했습니다.',
+    private_quote_review_required: '내부 문서와 일치하는 표현이 있어 게시를 보류했습니다. 점검 문구를 검토해 주세요.',
+    incomplete_response: 'AI 응답이 끝까지 도착하지 않아 게시를 보류했습니다. 모델의 응답 길이와 처리 상태를 확인해 주세요.',
 }
 export type InspectionJob = { automation_status?: string; id: string; article_id: string; status: string; error_code: string | null; result?: InspectionDraft | null; review_revision?: number; review_draft?: import('./publication').PublicationReport | null }
 export type InspectionDraft = {

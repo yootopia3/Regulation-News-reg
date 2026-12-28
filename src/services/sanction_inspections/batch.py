@@ -1,6 +1,7 @@
 """Bounded private automation. Logs counts only; no artifacts or raw provider errors."""
 import os
 import re
+import time
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -47,8 +48,11 @@ def run_batch(db, client, limit, since, endpoint, token, worker=run_once, publis
     client.settings.check()
     db.rpc('inspection_auto_enqueue', {'p_since': since, 'p_limit': limit}).execute()
     processed = 0
+    # Leave a full 15-minute job lease and time for publication inside the
+    # 25-minute workflow. A later run can safely claim the remaining queue.
+    stop_claiming = time.monotonic() + 6 * 60
     for _ in range(limit):
-        if not worker(db, client):
+        if time.monotonic() >= stop_claiming or not worker(db, client):
             break
         processed += 1
     # Retry publication transport only, never repeat a completed/failed AI request.

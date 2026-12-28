@@ -4,6 +4,8 @@ import json
 import re
 
 from .models import EvidenceSelections, Finding, Findings, InspectionError, Matches, OrganizationMatches, Page, Unit
+from .notice_sections import numbered_items
+from .numbered_analysis import VERSION, analyze_numbered
 
 PROMPT_VERSION = 'inspection-v5'
 ORGANIZATION_PROMPT_VERSION = 'organization-v4'
@@ -167,6 +169,7 @@ def analyze(pages: list[Page], units: list[Unit], client, *, organization=False)
     active = [u for u in units if u.active and u.reviewed and (not organization or u.document_kind == 'organization')]
     if not any(u.organization_names if organization else u.department for u in active):
         raise InspectionError('no_active_documents')
+    roster = []
     if organization:
         for unit in active:
             if any(not name.strip() or len(name) > 120 or normalized(name) not in normalized(unit.body) for name in unit.organization_names):
@@ -179,7 +182,27 @@ def analyze(pages: list[Page], units: list[Unit], client, *, organization=False)
         if unit.document_id in revisions and revisions[unit.document_id] != unit.revision:
             raise InspectionError('version_conflict')
         revisions[unit.document_id] = unit.revision
-    findings = public_findings(pages, client)
+    items = numbered_items(pages)
+    if items:
+        findings, drafts, unmatched = analyze_numbered(
+            items, client, lambda part, budget: _match_units(part, active, roster, organization, budget),
+            (u.body for u in active))
+        validate_public_evidence(findings, pages)
+    else:
+        findings = public_findings(pages, client)
+        drafts, unmatched = _match_units(findings, active, roster, organization, client)
+    prompt_version = (ORGANIZATION_PROMPT_VERSION if organization else PROMPT_VERSION) + (VERSION if items else '')
+    fingerprint = hashlib.sha256(json.dumps({
+        'pages': [p.model_dump() for p in pages], 'units': [u.model_dump() for u in sorted(active, key=lambda u: u.ref)],
+        'model': client.settings.model, 'prompt': prompt_version,
+    }, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    return {'status': 'needs_review', 'fingerprint': fingerprint, 'prompt_version': prompt_version,
+            **({'analysis_basis': 'organization'} if organization else {}),
+            'document_versions': revisions, 'findings': findings.model_dump()['findings'], 'matches': drafts,
+            'unmatched_finding_ids': sorted(unmatched)}
+
+
+def _match_units(findings, active, roster, organization, client):
     contexts = {f.id: roster if organization else select_candidates(f, active) for f in findings.findings}
     # Per-finding context budget plus total request budget: never silently truncate evidence.
     if not organization and sum(len(u.body) for values in contexts.values() for u in values) > 60000:
@@ -223,12 +246,4 @@ def analyze(pages: list[Page], units: list[Unit], client, *, organization=False)
                 if any(compact[i:i+40] in body for i in range(max(0, len(compact)-39))):
                     raise InspectionError('private_quote_review_required')
         drafts.append({**match.model_dump(), 'department': department})
-    prompt_version = ORGANIZATION_PROMPT_VERSION if organization else PROMPT_VERSION
-    fingerprint = hashlib.sha256(json.dumps({
-        'pages': [p.model_dump() for p in pages], 'units': [u.model_dump() for u in sorted(active, key=lambda u: u.ref)],
-        'model': client.settings.model, 'prompt': prompt_version,
-    }, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    return {'status': 'needs_review', 'fingerprint': fingerprint, 'prompt_version': prompt_version,
-            **({'analysis_basis': 'organization'} if organization else {}),
-            'document_versions': revisions, 'findings': findings.model_dump()['findings'], 'matches': drafts,
-            'unmatched_finding_ids': sorted(unmatched | {f.id for f in findings.findings if not contexts[f.id]})}
+    return drafts, unmatched | {f.id for f in findings.findings if not contexts[f.id]}

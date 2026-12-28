@@ -98,18 +98,29 @@ export function validatePublication(report: PublicationReport, draft: Inspection
         const pages = new Set(finding.evidence.map(e => e.page))
         if (item.source_pages.some(p => !pages.has(p))) throw new Error('invalid_public_evidence')
     }
-    const fields = report.items.flatMap(i => [i.title, i.summary, ...(draft.analysis_basis ? [] : i.departments), i.related_work, ...i.checks.flatMap(c => [c.question, c.evidence_to_request])]).map(compact)
+    const fields = report.items.flatMap(i => [i.title, i.summary, ...(draft.analysis_basis ? [] : i.departments), i.related_work, ...i.checks.flatMap(c => [c.question, c.evidence_to_request])])
+    const quotes = draft.matches.flatMap(m => m.evidence.map(e => compact(e.quote))).filter(q => q.length >= 8)
+    const sources = privateTexts.map(compact)
+    checkPrivateText(fields.map(compact), quotes, sources)
+    // Keep checking after an editor changes text in a numbered report. Inserted
+    // ordinal/page labels must not break cross-field private quote detection.
+    const label = /\[[가-힣]+사항 \d+(?:·\d+)*(?: · \d+(?:~\d+)?쪽)?\]/
+    if (fields.some(f => label.test(f))) {
+        checkPrivateText(fields.flatMap(f => f.split(label)).map(compact), quotes, sources)
+    }
+}
+
+function checkPrivateText(fields: string[], quotes: string[], sources: string[]) {
     // Check concatenated fields too, so splitting a quote across fields cannot bypass detection.
     const output = fields.join('')
     const windows = new Set(Array.from({ length: Math.max(0, output.length-23) }, (_, i) => output.slice(i, i+24)))
-    const quotes = draft.matches.flatMap(m => m.evidence.map(e => compact(e.quote))).filter(q => q.length >= 8)
     if (quotes.some(q => output.includes(q))) throw new Error('private_content_detected')
     if (quotes.some(q => {
         let remaining = q
         for (const field of fields.filter(f => f.length >= 4)) remaining = remaining.replace(field, '')
         return remaining.length === 0
     })) throw new Error('private_content_detected')
-    for (const text of privateTexts.map(compact)) {
+    for (const text of sources) {
         if (text.length >= 8 && text.length < 24 && output.includes(text)) throw new Error('private_content_detected')
         for (let i = 0; i + 24 <= text.length; i++) {
             if (windows.has(text.slice(i, i+24))) throw new Error('private_content_detected')

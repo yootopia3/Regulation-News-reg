@@ -3,8 +3,10 @@ import hashlib
 import json
 from pydantic import Field
 
-from .engine import normalized, public_findings
+from .engine import normalized, public_findings, validate_public_evidence
 from .models import StrictModel, Check, InspectionError
+from .notice_sections import numbered_items
+from .numbered_analysis import VERSION, analyze_numbered
 
 PROMPT_VERSION = 'duty-master-v6'
 DUTY_PROMPT = '''공개 제재 지적사항을 당행의 본부 업무원장과 연결하여 예방 점검안을 작성하세요.
@@ -56,8 +58,28 @@ def analyze_master(pages, master, client, *, versions):
         raise InspectionError('source_text_required')
     if len({p.number for p in pages}) != len(pages):
         raise InspectionError('invalid_pages')
-    findings = public_findings(pages, client)
-    # Send the compact master once, not a keyword shortlist per finding. Short
+    items = numbered_items(pages)
+    if items:
+        findings, drafts, unmatched = analyze_numbered(
+            items, client, lambda part, budget: _match_master(part, master, budget),
+            (s for d in master.duties for s in (d.detail, d.boundary, *(src.document for src in d.sources))))
+        validate_public_evidence(findings, pages)
+    else:
+        findings = public_findings(pages, client)
+        drafts, unmatched = _match_master(findings, master, client)
+    prompt_version = PROMPT_VERSION + (VERSION if items else '')
+    fingerprint = hashlib.sha256(json.dumps({'pages': [p.model_dump() for p in pages],
+        'master': master.fingerprint, 'versions': versions, 'model': client.settings.model,
+        'prompt': prompt_version}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    return {'status': 'needs_review', 'analysis_basis': 'duty_master',
+        'master_version': master.version, 'master_fingerprint': master.fingerprint,
+        'fingerprint': fingerprint, 'prompt_version': prompt_version, 'document_versions': versions,
+        'findings': findings.model_dump()['findings'], 'matches': drafts,
+        'unmatched_finding_ids': sorted(unmatched)}
+
+
+def _match_master(findings, master, client):
+    # Send the full compact master per batch, not a keyword shortlist. Short
     # inferred duties often use different terms from the notice; lexical pruning
     # can silently remove the actual owner before the model sees the evidence.
     context = {'findings': findings.model_dump()['findings'],
@@ -88,14 +110,7 @@ def analyze_master(pages, master, client, *, versions):
                               '전체 지적사항의 처리 여부를 유지하고 candidates 밖의 업무를 만들지 마세요.')
         result = client.generate(correction_prompt, correction, CorrectedDutyMatches)
         drafts, unmatched = validate_matches(result, findings, master)
-    fingerprint = hashlib.sha256(json.dumps({'pages': [p.model_dump() for p in pages],
-        'master': master.fingerprint, 'versions': versions, 'model': client.settings.model,
-        'prompt': PROMPT_VERSION}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    return {'status': 'needs_review', 'analysis_basis': 'duty_master',
-        'master_version': master.version, 'master_fingerprint': master.fingerprint,
-        'fingerprint': fingerprint, 'prompt_version': PROMPT_VERSION, 'document_versions': versions,
-        'findings': findings.model_dump()['findings'], 'matches': drafts,
-        'unmatched_finding_ids': sorted(unmatched)}
+    return drafts, unmatched
 
 
 def department_conflicts(result, master):

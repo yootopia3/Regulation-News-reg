@@ -23,6 +23,11 @@ describe('publication boundary', () => {
         item.summary = '기밀.업무.절차를.외부에.노출하면.안됩니다\u200b'
         expect(() => validatePublication({ items: [item] }, draft, [])).toThrow('private_content_detected')
     })
+    it('keeps cross-field checks when a grouped item adds source numbers', () => {
+        const item = { ...report.items[0], related_work: '[개선사항 41] 일반 점검 / [개선사항 42] 기밀 업무 절차를',
+            checks: [{ question: '[개선사항 42] 외부에 노출하면 안됩니다', evidence_to_request: '승인 자료' }] }
+        expect(() => validatePublication({ items: [item] }, draft, [])).toThrow('private_content_detected')
+    })
     it('checks uncited document text as well as cited evidence', () => {
         const privateText = '이 문자열은 인용되지 않은 내부 업무분석서의 비공개 절차를 의미하는 합성 내용이다'
         expect(() => validatePublication({ items: [{ ...report.items[0], summary: privateText }] }, draft, [privateText])).toThrow('private_content_detected')

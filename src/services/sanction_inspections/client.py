@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import requests
 from pydantic import ValidationError
 
-from .models import InspectionError
+from .models import InspectionError, TokenLimit
 
 ENDPOINT = 'https://api.openai.com/v1/responses'
 MAX_RESPONSE_BYTES = 1024 * 1024
@@ -188,6 +188,8 @@ class InspectionClient:
                 if not isinstance(choices, list) or len(choices) != 1:
                     raise InspectionError('invalid_response')
                 choice = choices[0]
+                if choice.get('finish_reason') == 'length' and not (choice.get('message') or {}).get('refusal'):
+                    raise TokenLimit()
                 if choice.get('finish_reason') != 'stop':
                     raise InspectionError('incomplete_response')
                 if choice['message'].get('refusal'):
@@ -199,6 +201,12 @@ class InspectionClient:
                     raise InspectionError('invalid_response')
                 wrapped = re.fullmatch(r'\s*```(?:json)?\s*\n(.*?)\n```\s*', content, re.S)
                 return result_type.model_validate_json(wrapped.group(1) if wrapped else content)
+            if (isinstance(raw, dict) and raw.get('status') == 'incomplete'
+                    and (raw.get('incomplete_details') or {}).get('reason') == 'max_output_tokens'):
+                if any(part.get('type') == 'refusal' for message in raw.get('output', [])
+                       for part in message.get('content', [])):
+                    raise InspectionError('refused')
+                raise TokenLimit()
             if not isinstance(raw, dict) or raw.get('status') != 'completed':
                 raise InspectionError('incomplete_response')
             texts = []

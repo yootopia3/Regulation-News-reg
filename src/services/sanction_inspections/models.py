@@ -7,6 +7,13 @@ class InspectionError(Exception):
     """Only fixed error codes may leave this service."""
 
 
+class TokenLimit(InspectionError):
+    """Confirmed output length cutoff, distinct from refusal or upstream failure."""
+
+    def __init__(self):
+        super().__init__('incomplete_response')
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, hide_input_in_errors=True)
 

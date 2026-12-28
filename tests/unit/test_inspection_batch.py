@@ -19,6 +19,22 @@ def test_batch_is_bounded_and_continues_after_publication_transport_failure():
     assert db.rpc.call_args.args[0] == 'inspection_auto_enqueue'
 
 
+def test_long_first_job_publishes_before_another_claim(monkeypatch):
+    db, client = Mock(), Mock()
+    q = db.table.return_value
+    for method in ('select', 'eq', 'order', 'limit'):
+        getattr(q, method).return_value = q
+    q.execute.return_value.data = [{'id': 'one'}]
+    monkeypatch.setattr('src.services.sanction_inspections.batch.time',
+                        Mock(monotonic=Mock(side_effect=[0, 1, 400])))
+    worker = Mock(return_value=True)
+    publisher = Mock(return_value='published')
+    counts = run_batch(db, client, 3, 'since', 'endpoint', 'token', worker, publisher)
+    worker.assert_called_once_with(db, client)
+    publisher.assert_called_once_with('endpoint', 'token', 'one')
+    assert counts['processed'] == counts['published'] == 1
+
+
 def test_disabled_batch_rejects_before_database_access(monkeypatch):
     monkeypatch.delenv('SANCTION_AUTOMATION_ENABLED',raising=False)
     with pytest.raises(ValueError,match='disabled'): config()
